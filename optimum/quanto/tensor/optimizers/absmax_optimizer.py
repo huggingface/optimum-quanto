@@ -33,4 +33,8 @@ class AbsmaxOptimizer(SymmetricOptimizer):
         else:
             dim = list(range(1, base.ndim)) if (axis == 0) else list(range(0, base.ndim - 1))
             rmax = torch.amax(torch.abs(base), dim=dim, keepdim=True)
-        return rmax / qtype.qmax
+        scale = rmax / qtype.qmax
+        if qtype.is_floating_point:
+            # An all-zero row can use a unit scale to avoid encoding 0 / 0 as FP8 NaN.
+            scale = torch.where(rmax == 0, 1.0, scale)
+        return scale
