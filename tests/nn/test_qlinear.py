@@ -57,6 +57,22 @@ def _test_quantize_linear(batch_size, tokens, embeddings, use_bias, weights, act
     assert_similar(out, qout, atol=atol)
 
 
+@pytest.mark.parametrize("weights", [qfloat8_e4m3fn, qfloat8_e4m3fnuz, qfloat8_e5m2])
+@pytest.mark.skip_device("mps")
+@torch.no_grad()
+def test_float8_linear_zero_weight_row(weights, device):
+    # A language model head tied to an embedding can have an all-zero padding row.
+    linear = torch.nn.Linear(32, 32, bias=False, device=device)
+    linear.weight.fill_(1)
+    linear.weight[0].zero_()
+    inputs = torch.ones(1, 32, device=device)
+    expected = linear(inputs)
+
+    qlinear = QLinear.from_module(linear, weights=weights)
+    qlinear.freeze()
+    torch.testing.assert_close(qlinear(inputs), expected)
+
+
 @pytest.mark.parametrize("batch_size", [1, 10])
 @pytest.mark.parametrize("tokens, embeddings", [(10, 32), (10, 256)])
 @pytest.mark.parametrize("use_bias", [True, False], ids=["bias", "no-bias"])
