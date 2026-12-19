@@ -16,7 +16,7 @@ import pytest
 import torch
 from helpers import random_qactivation
 
-from optimum.quanto import Calibration, qfloat8_e4m3fn, qfloat8_e4m3fnuz, qfloat8_e5m2, qint8
+from optimum.quanto import Calibration, absmax_scale, qfloat8_e4m3fn, qfloat8_e4m3fnuz, qfloat8_e5m2, qint8
 from optimum.quanto.nn import QLinear
 
 
@@ -97,3 +97,36 @@ def test_calibrate_custom_module_activations_int8(device):
 @pytest.mark.skip_device("mps")
 def test_calibrate_custom_module_activations_float8(activations, device):
     _test_calibrate_custom_module(activations, device)
+
+
+@pytest.mark.parametrize("momentum", [0.0, 0.5])
+def test_calibrate_momentum(momentum, device):
+    linear = torch.nn.Linear(32, 32, bias=False).to(device)
+    torch.nn.init.ones_(linear.weight)
+    qlinear = QLinear.from_module(linear, weights=qint8, activations=qint8)
+
+    first_input = torch.full((1, 10, 32), 25.4, dtype=torch.float32, device=device)
+    second_input = torch.full((1, 10, 32), 12.7, dtype=torch.float32, device=device)
+
+    with torch.no_grad(), Calibration(momentum=momentum):
+        first_output = qlinear(first_input)
+        first_input_scale = qlinear.input_scale.clone()
+        first_output_scale = qlinear.output_scale.clone()
+        second_output = qlinear(second_input)
+
+    expected_first_input_scale = absmax_scale(first_input, qint8)
+    expected_second_input_scale = absmax_scale(second_input, qint8)
+    expected_input_scale = momentum * expected_first_input_scale + (1.0 - momentum) * expected_second_input_scale
+
+    assert torch.allclose(first_input_scale, expected_first_input_scale)
+    assert torch.allclose(qlinear.input_scale, expected_input_scale)
+
+    expected_second_output_scale = absmax_scale(linear(second_input).detach(), qint8)
+    assert first_output.qtype == qint8
+    assert second_output.qtype == qint8
+    assert torch.allclose(
+        qlinear.output_scale,
+        momentum * first_output_scale + (1.0 - momentum) * expected_second_output_scale,
+        rtol=1e-2,
+        atol=1e-2,
+    )
