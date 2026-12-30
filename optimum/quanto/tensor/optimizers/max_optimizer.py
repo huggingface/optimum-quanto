@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Tuple, Union
+from typing import Optional, Tuple, Union
 
 import torch
 
@@ -25,9 +25,12 @@ __all__ = ["MaxOptimizer"]
 
 class MaxOptimizer(AffineOptimizer):
     def optimize(
-        self, base: torch.Tensor, qtype: qtype, axis: int
+        self, base: torch.Tensor, qtype: qtype, axis: Optional[int]
     ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
-        dim = list(range(1, base.ndim)) if (axis == 0) else list(range(0, base.ndim - 1))
+        if axis is None:
+            dim = list(range(base.ndim))
+        else:
+            dim = list(range(1, base.ndim)) if (axis == 0) else list(range(0, base.ndim - 1))
         rmin = torch.amin(base, dim=dim, keepdim=True)
         rmax = torch.amax(base, dim=dim, keepdim=True)
         qmin = -(2 ** (qtype.bits - 1))
