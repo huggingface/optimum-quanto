@@ -4,7 +4,7 @@ This repository contains scripts to evaluate the performances of quantized model
 
 - `latency.py` evaluates the latency per generated token,
 - `prediction.py` evaluates the accuracy when predicting the last token of prompts from the [Lambada dataset](https://huggingface.co/datasets/lambada),
-- `perplexity.py` evaluates the perplexity of the model on the [WikiText dataset](https://huggingface.co/datasets/wikitext), as defined in the [transformers documentation](https://huggingface.co/docs/transformers/en/perplexity).
+- `perplexity.py` evaluates the perplexity of the model on the [WikiText dataset](https://huggingface.co/datasets/Salesforce/wikitext), as defined in the [transformers documentation](https://huggingface.co/docs/transformers/en/perplexity).
 
 A `evaluate_model.py` utility script is also provided to evaluate the metrics on a specific model for several quantization configurations, and output the result to a `png` barchart and/or a `json` file.
 
