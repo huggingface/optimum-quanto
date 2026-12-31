@@ -117,3 +117,26 @@ def test_affine_quantize_integer_tensor(dtype, qtype, device):
     assert data.dtype == torch.uint8
     assert device_eq(data.device, device)
     assert torch.equal(a, data - zeropoint)
+
+
+@pytest.mark.skip_device("mps")
+@pytest.mark.parametrize(
+    "qtype",
+    [qfloat8_e4m3fn, qfloat8_e5m2],
+    ids=["qfloat8_e4m3fn", "qfloat8_e5m2"],
+)
+def test_symmetric_quantize_float8_zero_row_no_nan(qtype, device):
+    a = torch.tensor([[0.0, 0.0, 0.0, 0.0], [1.0, -2.0, 0.5, 1.5]], dtype=torch.float32, device=device)
+    scale = absmax_scale(a, qtype=qtype, axis=0)
+    data = torch.ops.quanto.quantize_symmetric(a, dtype=qtype.dtype, axis=0, scale=scale)
+    dequant = data.to(torch.float32) * scale
+    assert torch.isfinite(dequant).all()
+    assert torch.equal(dequant[0], torch.zeros_like(dequant[0]))
+
+
+def test_max_optimizer_singleton_axis_reduces_all_dims(device):
+    a = torch.tensor([[1.0, -2.0, 3.0, 4.0]], dtype=torch.float32, device=device)
+    scale, shift = MaxOptimizer()(a, qtype=qint4, axis=0)
+    assert scale.shape == (1, 1)
+    assert shift.shape == (1, 1)
+    assert float(scale.item()) > 0.0

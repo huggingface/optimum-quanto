@@ -48,7 +48,8 @@ def quantize_symmetric(
             raise ValueError(
                 "When quantizing per-axis, the scale must be broadcastable to the base (Tip: try to add missing dims of length zero)."
             )
-    data = base / scale
+    safe_scale = torch.where(scale == 0, torch.ones_like(scale), scale)
+    data = torch.where(scale == 0, torch.zeros_like(base), base / safe_scale)
     if not dtype.is_floating_point:
         data = torch.round(data)
     info = dtype_info(dtype)
